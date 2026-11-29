@@ -1,41 +1,33 @@
 #!/usr/bin/env bash
-# INV-C1: only `run_interactive` in orchestrator.rs (or its notification_drain.rs
-# helper, which is pub(crate) and only called from orchestrator) may call `.prompt(`
-# on AgentConnection.
+# INV-C1: only `run_interactive` and its notification drain helper may call
+# `.prompt(` on AgentConnection.
 set -euo pipefail
 
-# Check for violations outside the two allowed files.
-OFFENDERS=$(
-  git grep -nE '\bconnection\.prompt\(' -- 'crates/spur-core/src/' \
-  | grep -v 'crates/spur-core/src/orchestrator.rs' \
-  | grep -v 'crates/spur-core/src/notification_drain.rs' \
-  || true
-)
+src=crates/spur-core/src
+interactive_loop=$src/orchestrator/interactive_loop.rs
+notification_drain=$src/notification_drain.rs
 
-# Inside orchestrator.rs, verify each hit is inside run_interactive (best-effort).
-ORCH_OFFENDERS=$(
-  git grep -nE '\bconnection\.prompt\(' -- 'crates/spur-core/src/orchestrator.rs' \
-  || true
-)
+# git grep uses the system's extended regular expressions. Use a POSIX
+# identifier boundary so the same calls are found on Linux and macOS.
+matches=$(git grep -nE '(^|[^[:alnum:]_])connection[.]prompt[(]' -- "$src/") || [[ $? -eq 1 ]]
+failed=0
+while IFS=: read -r file line source; do
+  [[ -z "$file" || "$file" == "$notification_drain" ]] && continue
 
-if [[ -n "$OFFENDERS" ]]; then
-  echo "INV-C1 violation: .prompt() called outside orchestrator.rs / notification_drain.rs"
-  echo "$OFFENDERS"
-  exit 1
-fi
+  # Best-effort function check for the interactive loop's Rust source.
+  if [[ "$file" == "$interactive_loop" ]] && awk -v line="$line" '
+    NR > line { exit }
+    /^[[:space:]]*(pub(\([^)]*\))?[[:space:]]+)?(const[[:space:]]+)?(async[[:space:]]+)?(unsafe[[:space:]]+)?fn[[:space:]]+/ {
+      allowed = $0 ~ /fn[[:space:]]+run_interactive[[:space:]]*\(/
+    }
+    END { exit !allowed }
+  ' "$file"; then
+    continue
+  fi
 
-if [[ -n "$ORCH_OFFENDERS" ]]; then
-  # Soft-verify each hit is inside run_interactive.
-  while IFS= read -r line; do
-    FILE=$(echo "$line" | cut -d: -f1)
-    LINENO=$(echo "$line" | cut -d: -f2)
-    FN=$(awk -v ln="$LINENO" 'NR<=ln && /pub async fn |pub fn |async fn |fn / {last=$0} END{print last}' "$FILE")
-    if ! echo "$FN" | grep -q "run_interactive"; then
-      echo "INV-C1 violation at $FILE:$LINENO — .prompt() called outside run_interactive"
-      echo "  enclosing fn candidate: $FN"
-      exit 1
-    fi
-  done <<<"$ORCH_OFFENDERS"
-fi
+  printf 'INV-C1 violation at %s:%s: prompt call outside run_interactive or notification drain\n%s\n' "$file" "$line" "$source"
+  failed=1
+done <<< "$matches"
 
+[[ "$failed" -eq 0 ]] || exit 1
 echo "INV-C1: OK"

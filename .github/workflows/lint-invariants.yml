@@ -13,7 +13,9 @@ jobs:
           fetch-depth: 0      # git grep needs the full tree
 
       - name: INV-C1 — only run_interactive calls brain.prompt()
-        run: ./scripts/lint_prompt_call_sites.sh
+        run: |
+          ./scripts/lint_prompt_call_sites.sh
+          bash scripts/lint_prompt_call_sites.test.sh
 
       - name: INV-C2 — only TUI translation constructs InteractiveInput::Message
         run: ./scripts/lint_message_construction_sites.sh
