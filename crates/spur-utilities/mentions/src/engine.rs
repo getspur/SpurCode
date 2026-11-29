@@ -23,7 +23,7 @@
 //! the profile fingerprint, counts, and durations — never paths, URIs, or
 //! query text.
 
-use std::collections::{hash_map::DefaultHasher, HashMap, HashSet};
+use std::collections::{hash_map::DefaultHasher, BTreeSet, HashMap};
 use std::hash::{Hash as _, Hasher as _};
 use std::path::Path;
 use std::sync::Arc;
@@ -133,7 +133,7 @@ pub struct MentionEngine {
     cache: SnapshotCache,
     /// Root spellings observed by queries/builds, kept independently of the
     /// filesystem so explicit invalidation still works after removal.
-    root_aliases: HashMap<PathBuf, HashSet<PathBuf>>,
+    root_aliases: HashMap<PathBuf, BTreeSet<PathBuf>>,
     clock: Arc<dyn Clock>,
     ttl: Duration,
     matcher: Matcher,
