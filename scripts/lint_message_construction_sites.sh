@@ -1,37 +1,48 @@
 #!/usr/bin/env bash
-# INV-C2: only the TUI translation task may construct InteractiveInput::Message.
+# INV-C2: reserve InteractiveInput::Message for user input. Detached
+# completions enter the scheduler as SystemContinuation.
 set -euo pipefail
 
-ALLOWED_FILES=(
-  'crates/spur-tui/src/components/input_bar.rs'
-  'crates/spur-cli/src/main.rs'                     # TUI→core translation task
-  'crates/spur-core/src/orchestrator.rs'            # test modules only
-  'crates/spur-core/tests/'
-  'crates/spur-core/src/continuation_bridge.rs'     # test modules only
-  'crates/spur-core/src/scheduler.rs'               # test modules only
-)
+reference='(^|[^[:alnum:]_])InteractiveInput[[:blank:]]*::[[:blank:]]*Message([^[:alnum:]_]|$)'
+files=$(git grep -lE "$reference" -- 'crates/**/*.rs') || [[ $? -eq 1 ]]
 
-HITS=$(git grep -nE 'InteractiveInput::Message' -- 'crates/**/*.rs' || true)
-if [[ -z "$HITS" ]]; then
-  echo "INV-C2: no construction sites found (suspicious)"; exit 0
-fi
+failed=0
+while IFS= read -r file; do
+  handler=''
+  unit_tests=0
+  case "$file" in
+    ''|crates/spur-core/tests/*|crates/spur-bot/tests/*) continue ;;
+    crates/spur-cli/src/main.rs) handler=tui_input_to_interactive ;;
+    crates/spur-bot/src/runtime.rs) handler=handle_chat_text ;;
+    crates/spur-core/src/orchestrator/interactive_loop.rs) handler=run_interactive ;;
+    crates/spur-core/src/continuation_bridge.rs|crates/spur-core/src/scheduler.rs) unit_tests=1 ;;
+  esac
 
-VIOLATIONS=""
-while IFS= read -r line; do
-  FILE=$(echo "$line" | cut -d: -f1)
-  OK=0
-  for allowed in "${ALLOWED_FILES[@]}"; do
-    if [[ "$FILE" == "$allowed"* ]]; then OK=1; break; fi
-  done
-  if [[ $OK -eq 0 ]]; then
-    VIOLATIONS+="$line"$'\n'
+  # The textual lint uses rustfmt indentation to find scope boundaries. It
+  # checks references too, since matching a variant uses the same syntax.
+  if ! awk -v reference="$reference" -v handler="$handler" -v unit_tests="$unit_tests" '
+    { opens_scope = 0 }
+    allowed && $0 ~ ("^" indent "[}]") { allowed = 0 }
+    handler != "" && $0 ~ ("^(    )?(pub[[:space:]]+)?(async[[:space:]]+)?fn[[:space:]]+" handler "[[:space:]]*\\(") {
+      match($0, /^[[:blank:]]*/)
+      indent = substr($0, RSTART, RLENGTH)
+      allowed = opens_scope = 1
+    }
+    unit_tests && previous ~ /^#\[cfg\(test\)\][[:space:]]*$/ && /^mod tests[[:space:]]*[{]/ {
+      indent = ""
+      allowed = opens_scope = 1
+    }
+    $0 ~ reference && !allowed {
+      printf "INV-C2 violation at %s:%d: Message reference outside user input handlers or tests\n%s\n", FILENAME, FNR, $0
+      failed = 1
+    }
+    opens_scope && /[{].*[}][[:blank:]]*(\/\/.*|\/\*.*)?$/ { allowed = 0 }
+    { previous = $0 }
+    END { exit failed }
+  ' "$file"; then
+    failed=1
   fi
-done <<<"$HITS"
+done <<< "$files"
 
-if [[ -n "$VIOLATIONS" ]]; then
-  echo "INV-C2 violation: InteractiveInput::Message constructed outside allowed sites:"
-  echo "$VIOLATIONS"
-  exit 1
-fi
-
+[[ "$failed" -eq 0 ]] || exit 1
 echo "INV-C2: OK"

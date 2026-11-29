@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# INV-SDK-F1: sdk/fixtures/port-store must be byte-for-byte identical to the
-# standalone notebook repo's fixtures/port-store Rust golden fixtures.
+# INV-SDK-F1: the Rust and SDK PortStore golden fixtures in the standalone
+# notebook repo must be byte-for-byte identical.
 #
 # The Rust PortStore writer and the SDK language readers pin the same golden
 # fixtures so that a wire-format change forces an explicit, atomic update on
 # both sides. If you changed the Rust side, regenerate the SDK copy:
 #
 #   SPUR_NOTEBOOK_REPO=/path/to/spur-notebook scripts/check-sdk-fixture-lockstep.sh
-#   cp -R /path/to/spur-notebook/fixtures/port-store/. sdk/fixtures/port-store/
+#   cp -R /path/to/spur-notebook/fixtures/port-store/. /path/to/spur-notebook/sdk/fixtures/port-store/
 #
 # Then update any SDK reader tests that reference the affected fields.
 # If you changed the SDK copy directly, sync back to the Rust side and update
@@ -21,7 +21,7 @@ if [[ -z "${SPUR_NOTEBOOK_REPO:-}" ]]; then
 fi
 
 RUST_DIR="$SPUR_NOTEBOOK_REPO/fixtures/port-store"
-SDK_DIR="sdk/fixtures/port-store"
+SDK_DIR="$SPUR_NOTEBOOK_REPO/sdk/fixtures/port-store"
 
 if [[ ! -d "$RUST_DIR" ]]; then
   echo "INV-SDK-F1 ERROR: Rust fixture directory not found: $RUST_DIR"
@@ -31,7 +31,7 @@ fi
 
 if [[ ! -d "$SDK_DIR" ]]; then
   echo "INV-SDK-F1 ERROR: SDK fixture directory not found: $SDK_DIR"
-  echo "This script must be run from the spur repo root."
+  echo "SPUR_NOTEBOOK_REPO must point to a getspur/spur-notebook checkout with the SDK fixtures."
   echo "Run: cp -R \"$RUST_DIR/.\" \"$SDK_DIR/\""
   exit 1
 fi

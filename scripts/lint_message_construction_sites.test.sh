@@ -31,7 +31,7 @@ cat > "$loop" <<'RS'
 impl Orchestrator {
     pub async fn run_interactive(&self) {
         scheduler.push_user(InteractiveInput::Message { blocks, interrupt });
-    }
+    } // end of run_interactive
 }
 RS
 cat > "$bridge" <<'RS'
@@ -44,7 +44,7 @@ mod tests {
     fn fill_user_queue() {
         tx.try_send(InteractiveInput::Message { blocks, interrupt });
     }
-}
+} /* fixture helpers */
 RS
 git add crates
 bash "$lint"
@@ -68,5 +68,24 @@ RS
 
 if output=$(bash "$lint" 2>&1) || [[ "$output" != *"$bot:9:"* || "$output" != *"$bridge:13:"* ]]; then
     printf 'expected both unauthorized Message sites to fail\n%s\n' "$output" >&2
+    exit 1
+fi
+
+git checkout -- "$bot" "$bridge"
+cat > "$cli" <<'RS'
+fn tui_input_to_interactive() {} /* empty translation handler */
+
+fn enqueue_detached_completion() {
+    tx.try_send(InteractiveInput::Message { blocks, interrupt });
+}
+RS
+cat >> "$loop" <<'RS'
+
+fn enqueue_detached_completion() {
+    tx.try_send(InteractiveInput::Message { blocks, interrupt });
+}
+RS
+if output=$(bash "$lint" 2>&1) || [[ "$output" != *"$cli:4:"* || "$output" != *"$loop:8:"* ]]; then
+    printf 'expected the allowed scope to end at its closing brace\n%s\n' "$output" >&2
     exit 1
 fi
