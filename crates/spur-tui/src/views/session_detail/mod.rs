@@ -2235,6 +2235,20 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "markdown"))]
+    #[test]
+    fn plain_text_paging_moves_the_rendered_viewport() {
+        let mut view = make_view();
+        view.push_user_message(&format!("first row\n{}last row", "history line\n".repeat(100)));
+        assert!(render_view_text(&mut view, 80, 24).contains("last row"));
+
+        view.react_trace.page_up();
+        assert!(!render_view_text(&mut view, 80, 24).contains("last row"));
+
+        view.react_trace.page_down();
+        assert!(render_view_text(&mut view, 80, 24).contains("last row"));
+    }
+
     #[test]
     fn ctrl_paging_respects_session_modal_and_history_picker() {
         for chord in ['u', 'd'] {
