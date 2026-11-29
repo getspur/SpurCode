@@ -27,7 +27,8 @@ use tokio::net::{UnixListener, UnixStream};
 use tokio::task::JoinHandle;
 
 use crate::db::sql::{sql_escape_literal, sql_escape_path};
-use spur_graph::store::{write_sections_dataset, CODE_SYMBOLS_PARQUET, SECTIONS_PARQUET};
+use spur_graph::store::lance_sections::write_sections_dataset_skipping_embeddings;
+use spur_graph::store::{CODE_SYMBOLS_PARQUET, SECTIONS_PARQUET};
 use spur_graph::{
     artifact_from_facts, build_facts, embedding_query_text_for_model, write_artifact_parquet,
     write_current_pointer, EmbeddingModelSelection, EMBEDDING_VECTOR_DIMENSIONS,
@@ -1272,14 +1273,6 @@ fn disable_embed_query_for_test() -> EmbedQueryDisableGuard {
 #[cfg(not(feature = "embed"))]
 fn disable_embed_query_for_test() {}
 
-fn parse_vector_json_to_f32(raw: &str) -> Vec<f32> {
-    serde_json::from_str::<Vec<f64>>(raw)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|value| value as f32)
-        .collect()
-}
-
 fn build_hybrid_confidence_fixture() -> HybridConfidenceFixture {
     let _lock = env_lock();
 
@@ -1321,7 +1314,8 @@ println!("lexical fallback utility");
     let facts = build_facts(&root, None).expect("build fixture facts").0;
     let artifact = artifact_from_facts(&facts, &root).expect("build fixture artifact");
     let artifact_dir = temp_dir.path().join("artifact");
-    write_sections_dataset(&artifact, &root, &artifact_dir).expect("write Lance sidecar");
+    write_sections_dataset_skipping_embeddings(&artifact, &root, &artifact_dir)
+        .expect("write Lance sidecar");
 
     let db_path = temp_dir.path().join("analyst.duckdb");
     let conn = Connection::open(&db_path).expect("open fixture db");
@@ -1330,35 +1324,7 @@ println!("lexical fallback utility");
         .expect("load fixture extensions");
     let sections_parquet = sql_escape_path(&artifact_dir.join(SECTIONS_PARQUET));
     let symbols_parquet = sql_escape_path(&artifact_dir.join(CODE_SYMBOLS_PARQUET));
-    let mut symbol_row_stmt = conn
-        .prepare(&format!(
-            "
-        SELECT stable_symbol_id
-        FROM read_parquet('{symbols_parquet}')
-        WHERE file_path = 'src/hybrid.rs'
-        ORDER BY stable_symbol_id
-        LIMIT 1
-        "
-        ))
-        .expect("query code symbol id");
-    let strong_symbol_id: String = symbol_row_stmt
-        .query_row([], |row| row.get(0))
-        .expect("query strong symbol id");
-    let mut symbol_vec_stmt = conn
-        .prepare(&format!(
-            "SELECT to_json(vector) FROM read_parquet('{symbols_parquet}') WHERE stable_symbol_id = ? LIMIT 1"
-        ))
-        .expect("query strong symbol vector");
-    let symbol_vector_json = symbol_vec_stmt
-        .query_row([&strong_symbol_id], |row| {
-            row.get::<usize, Option<String>>(0)
-        })
-        .expect("query code symbol vector");
-    let query_vec = symbol_vector_json
-        .and_then(|value| (!value.is_empty()).then_some(value))
-        .map(|value| parse_vector_json_to_f32(&value))
-        .filter(|query_vec| query_vec.len() == EMBEDDING_VECTOR_DIMENSIONS)
-        .unwrap_or_else(semantic_query_vec);
+    let query_vec = semantic_query_vec();
     conn.execute_batch(
         &r#"
         CREATE TABLE _meta (graph_content_hash VARCHAR);
@@ -1406,6 +1372,16 @@ println!("lexical fallback utility");
         "#,
     )
     .expect("create fixture fts indexes");
+    let seeded = conn
+        .execute(
+            &format!(
+                "UPDATE symbol_text SET embedding = {} WHERE file_path = ? AND entity_name = ?",
+                format_query_vec_sql(&query_vec)
+            ),
+            ["src/hybrid.rs", "ranking_beacon_router"],
+        )
+        .expect("seed fixture code vector");
+    assert_eq!(seeded, 1, "one code symbol must match the hybrid fixture");
     seed_section_vectors(
         &conn,
         &[("docs/strong_hybrid.md", query_vec.as_slice())],
