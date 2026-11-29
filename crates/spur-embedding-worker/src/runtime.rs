@@ -1,7 +1,4 @@
-use std::{
-    path::Path,
-    thread::{self, JoinHandle},
-};
+use std::{path::Path, thread::JoinHandle};
 use thiserror::Error;
 
 #[cfg(target_os = "macos")]
@@ -96,6 +93,7 @@ mod ort_runtime {
 pub enum RuntimeError {
     #[error("native initialization failed: {0}")]
     Initialization(String),
+    #[cfg(feature = "test-support")]
     #[error("runtime is closing")]
     Closing,
     #[error("native work panicked")]
@@ -147,9 +145,10 @@ impl RuntimeOwner {
         if self.closing {
             return Err(RuntimeError::Closing);
         }
-        self.jobs.push(thread::spawn(job));
+        self.jobs.push(std::thread::spawn(job));
         Ok(())
     }
+    #[cfg(feature = "test-support")]
     pub fn close(&mut self) -> Result<(), RuntimeError> {
         self.close_inner(|| {}, || {})
     }

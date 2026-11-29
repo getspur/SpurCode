@@ -224,7 +224,7 @@ fn tui_constructors_install_the_full_spur_local_layer() {
         description: "compact desc".into(),
         hint: None,
     }];
-    let mut registry = CommandRegistry::from_configs(&[cfg]);
+    let registry = CommandRegistry::from_configs(&[cfg]);
     assert_lists_full_spur_local_layer(&registry);
     // from_configs still merges agent statics alongside the layer.
     let entries = registry.list();

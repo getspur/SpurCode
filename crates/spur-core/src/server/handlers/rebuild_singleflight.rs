@@ -273,6 +273,11 @@ mod tests {
         let second_artifact = second.await.expect("second build succeeds");
 
         assert_eq!(builds.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            coordinator.build_invocation_count(),
+            1,
+            "the coordinator must start only one build for the shared key"
+        );
         assert!(Arc::ptr_eq(&first_artifact, &second_artifact));
         assert_eq!(first_artifact.graph_content_hash, "first");
     }
@@ -323,8 +328,15 @@ mod tests {
         let first_index =
             coordinator.temporal_index_for_artifact(key(), Arc::clone(&retained_artifact));
         let second_index = coordinator.temporal_index_for_artifact(key(), retained_artifact);
+        let retained_index = coordinator
+            .temporal_index_for_retained_artifact(&key())
+            .expect("completed artifact retains its temporal index");
 
         assert!(Arc::ptr_eq(&first_index, &second_index));
+        assert!(
+            Arc::ptr_eq(&first_index, &retained_index),
+            "lookup by key must reuse the cached temporal index"
+        );
         assert_eq!(coordinator.temporal_index_build_invocation_count(), 1);
     }
 }

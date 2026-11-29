@@ -113,7 +113,7 @@ struct StreamInput {
 }
 
 #[divan::bench(args = PLAIN_ENTRY_COUNTS)]
-fn warm_draw_plain(bencher: Bencher, entries: usize) {
+fn warm_draw_plain(bencher: Bencher<'_, '_>, entries: usize) {
     let mut input = warm_plain_input(entries);
     bencher
         .counter(ItemsCount::new(entries))
@@ -124,7 +124,7 @@ fn warm_draw_plain(bencher: Bencher, entries: usize) {
 }
 
 #[divan::bench(args = PLAIN_ENTRY_COUNTS)]
-fn first_draw_plain(bencher: Bencher, entries: usize) {
+fn first_draw_plain(bencher: Bencher<'_, '_>, entries: usize) {
     bencher
         .with_inputs(|| DrawInput {
             harness: RenderHarness::new(),
@@ -138,7 +138,7 @@ fn first_draw_plain(bencher: Bencher, entries: usize) {
 }
 
 #[divan::bench(args = STREAM_CASES)]
-fn stream_append_draw(bencher: Bencher, case: StreamCase) {
+fn stream_append_draw(bencher: Bencher<'_, '_>, case: StreamCase) {
     bencher
         .with_inputs(|| warm_stream_input(case))
         .counter(ItemsCount::new(case.entries))
@@ -153,7 +153,7 @@ fn stream_append_draw(bencher: Bencher, case: StreamCase) {
 
 #[cfg(feature = "markdown")]
 #[divan::bench(args = MARKDOWN_ENTRY_COUNTS)]
-fn markdown_finalize(bencher: Bencher, entries: usize) {
+fn markdown_finalize(bencher: Bencher<'_, '_>, entries: usize) {
     bencher
         .with_inputs(|| build_markdown_trace(entries, false))
         .counter(ItemsCount::new(entries))
@@ -167,7 +167,7 @@ fn markdown_finalize(bencher: Bencher, entries: usize) {
 
 #[cfg(feature = "markdown")]
 #[divan::bench(args = MARKDOWN_ENTRY_COUNTS)]
-fn markdown_warm_draw(bencher: Bencher, entries: usize) {
+fn markdown_warm_draw(bencher: Bencher<'_, '_>, entries: usize) {
     let mut input = warm_markdown_input(entries);
     bencher
         .counter(ItemsCount::new(entries))

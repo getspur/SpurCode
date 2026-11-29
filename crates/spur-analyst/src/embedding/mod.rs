@@ -1,4 +1,8 @@
 #[cfg(test)]
+#[allow(
+    dead_code,
+    reason = "Tests exercise only selected paths of the legacy implementation"
+)]
 mod in_process;
 mod mode;
 #[cfg(test)]

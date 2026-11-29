@@ -154,7 +154,7 @@ impl BatchSender {
         }
     }
 
-    #[expect(dead_code)]
+    #[cfg(test)]
     pub(crate) fn dropped(&self) -> u64 {
         self.dropped.load(Ordering::Relaxed)
     }

@@ -5,7 +5,7 @@ use crate::events::Tier;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EventKind {
-    #[expect(dead_code)]
+    #[cfg_attr(not(test), expect(dead_code))]
     Crash,
     Perf,
     Usage,

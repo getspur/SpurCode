@@ -1671,6 +1671,7 @@ impl SectionEmbedder {
 }
 
 impl SymbolEmbedder {
+    #[cfg(test)]
     fn new(options: SectionEmbeddingOptions, embedding_model: EmbeddingModelSelection) -> Self {
         Self {
             service: TextEmbeddingService::new(

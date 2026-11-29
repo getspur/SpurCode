@@ -771,31 +771,10 @@ mod file_oid_cache {
         rel_path: &str,
         indexed_oid: &str,
     ) -> FileOidMatch {
-        file_oid_match_inner(
-            worktree,
-            worktree_head_oid,
-            graph_content_hash,
-            rel_path,
-            indexed_oid,
-            None,
-        )
-    }
-
-    fn file_oid_match_inner(
-        worktree: &Path,
-        worktree_head_oid: &str,
-        graph_content_hash: &str,
-        rel_path: &str,
-        indexed_oid: &str,
-        after_first_stat: Option<&dyn Fn(&Path)>,
-    ) -> FileOidMatch {
         let path = worktree.join(rel_path);
         let Some(before) = FileMetadataKey::from_path(&path) else {
             return FileOidMatch::Unknown;
         };
-        if let Some(after_first_stat) = after_first_stat {
-            after_first_stat(&path);
-        }
         let key = FileOidCacheKey {
             worktree_root: worktree.to_path_buf(),
             worktree_head_oid: worktree_head_oid.to_string(),
@@ -833,26 +812,6 @@ mod file_oid_cache {
         };
         cache_guard.insert(key, current_oid.clone());
         compare_file_oids(&current_oid, indexed_oid)
-    }
-
-    #[cfg(test)]
-    pub(super) fn file_oid_match_after_first_stat(
-        worktree: &Path,
-        worktree_head_oid: &str,
-        graph_content_hash: &str,
-        rel_path: &str,
-        indexed_oid: &str,
-        after_first_stat: &dyn Fn(&Path),
-    ) -> Option<bool> {
-        file_oid_match_inner(
-            worktree,
-            worktree_head_oid,
-            graph_content_hash,
-            rel_path,
-            indexed_oid,
-            Some(after_first_stat),
-        )
-        .as_bool()
     }
 
     pub(super) fn aggregate_file_oid_report(
@@ -902,16 +861,6 @@ mod file_oid_cache {
         Match,
         Mismatch { current_oid: [u8; 20] },
         Unknown,
-    }
-
-    impl FileOidMatch {
-        fn as_bool(&self) -> Option<bool> {
-            match self {
-                Self::Match => Some(true),
-                Self::Mismatch { .. } => Some(false),
-                Self::Unknown => None,
-            }
-        }
     }
 
     #[derive(Debug)]

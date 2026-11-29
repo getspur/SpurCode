@@ -1,3 +1,8 @@
+#![allow(
+    dead_code,
+    reason = "Each integration test uses a subset of these fixtures"
+)]
+
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;

@@ -201,7 +201,7 @@ pub fn classify_server(server_name: &str) -> crate::tier2_events::McpServerName 
     }
 }
 
-#[expect(dead_code)]
+#[cfg_attr(not(test), expect(dead_code))]
 pub fn classify_tool(server_name: &str, tool_name: &str) -> crate::tier2_events::McpToolName {
     let server = classify_server(server_name);
     if matches!(server, crate::tier2_events::McpServerName::Custom(_)) {
