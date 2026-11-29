@@ -35,7 +35,7 @@ const STACK_CSTR_ARRAY_MAX_ELEMENTS: usize = 12;
 
 #[cfg(target_family = "windows")]
 type OsCharArray = Vec<u16>;
-#[cfg(not(target_family = "windows"))]
+#[cfg(all(feature = "std", not(target_family = "windows")))]
 type OsCharArray = Vec<core::ffi::c_char>;
 
 #[cfg(feature = "std")]
@@ -55,18 +55,9 @@ pub(crate) fn path_to_os_char(path: impl AsRef<std::path::Path>) -> OsCharArray 
 	path
 }
 
+#[cfg(target_family = "windows")]
 pub(crate) fn str_to_os_char(string: &str) -> OsCharArray {
-	#[cfg(target_family = "windows")]
-	let os_char = string.encode_utf16().chain(core::iter::once(0)).collect();
-	#[cfg(not(target_family = "windows"))]
-	let os_char = string
-		.as_bytes()
-		.iter()
-		.copied()
-		.chain(core::iter::once(0))
-		.map(|b| b as c_char)
-		.collect();
-	os_char
+	string.encode_utf16().chain(core::iter::once(0)).collect()
 }
 
 // generally as performant or faster than HashMap<K, V> for <50 items. good enough for #[no_std]
@@ -114,7 +105,7 @@ impl<K: Eq, V> MiniMap<K, V> {
 		}
 	}
 
-	pub fn drain(&mut self) -> alloc::vec::Drain<(K, V)> {
+	pub fn drain(&mut self) -> alloc::vec::Drain<'_, (K, V)> {
 		self.values.drain(..)
 	}
 
@@ -294,6 +285,7 @@ impl<T> OnceLock<T> {
 		container.is_none()
 	}
 
+	#[cfg(not(feature = "managed-environment"))]
 	pub fn try_insert_with_fallible<F: FnOnce() -> Result<T, E>, E>(&self, inserter: F) -> Result<bool, E> {
 		let mut container = Some(inserter);
 		self.get_or_try_init(|| (unsafe { container.take().unwrap_unchecked() })())?;

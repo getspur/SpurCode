@@ -20,7 +20,7 @@ use core::{
 	ptr::{self, NonNull},
 	slice,
 };
-#[cfg(feature = "std")]
+#[cfg(all(feature = "std", not(feature = "managed-environment")))]
 use std::ffi::CString;
 
 use smallvec::SmallVec;
@@ -45,7 +45,7 @@ pub mod output;
 pub mod run_options;
 #[cfg(feature = "std")]
 pub use self::r#async::InferenceFut;
-#[cfg(feature = "std")]
+#[cfg(all(feature = "std", not(feature = "managed-environment")))]
 use self::r#async::{AsyncInferenceContext, InferenceFutInner};
 use self::{builder::SessionBuilder, run_options::UntypedRunOptions};
 pub use self::{
@@ -480,7 +480,7 @@ impl Session {
 		}
 	}
 
-	#[cfg(feature = "std")]
+	#[cfg(all(feature = "std", not(feature = "managed-environment")))]
 	fn run_inner_async<'i, 'r, 's: 'r, 'v: 'i + 's>(
 		&'s self,
 		input_names: SmallVec<&str, { STACK_SESSION_INPUTS }>,

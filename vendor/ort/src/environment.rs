@@ -23,12 +23,14 @@ use smallvec::SmallVec;
 
 #[cfg(feature = "load-dynamic")]
 use crate::G_ORT_DYLIB_PATH;
+#[cfg(not(feature = "managed-environment"))]
+use crate::util::OnceLock;
 use crate::{
 	error::Result,
 	execution_providers::ExecutionProviderDispatch,
 	logging::{LogLevel, LoggerFunction},
 	ortsys,
-	util::{with_cstr, OnceLock, STACK_EXECUTION_PROVIDERS},
+	util::{with_cstr, STACK_EXECUTION_PROVIDERS},
 	AsPointer,
 };
 

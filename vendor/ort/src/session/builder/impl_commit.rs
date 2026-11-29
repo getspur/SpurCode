@@ -193,11 +193,6 @@ impl SessionBuilder {
 		self.commit_finalize_with_env(session_ptr, env)
 	}
 
-	pub(crate) fn commit_finalize(&mut self, ptr: NonNull<ort_sys::OrtSession>) -> Result<Session> {
-		// Model editor callers still hold their creation lease here.
-		self.commit_finalize_with_env(ptr, get_environment()?)
-	}
-
 	pub(crate) fn commit_finalize_with_env(&mut self, ptr: NonNull<ort_sys::OrtSession>, env: EnvironmentLease) -> Result<Session> {
 		// Own the newly created session throughout all fallible finalization.
 		struct PendingSession(Option<NonNull<ort_sys::OrtSession>>, EnvironmentLease);

@@ -1,20 +1,30 @@
-use alloc::{ffi::CString, sync::Arc};
+#[cfg(not(feature = "managed-environment"))]
+use alloc::ffi::CString;
+use alloc::sync::Arc;
 use core::{
 	cell::UnsafeCell,
-	ffi::{c_char, c_void},
 	future::Future,
 	marker::PhantomData,
 	pin::Pin,
-	ptr::NonNull,
 	task::{Context, Poll, Waker},
+};
+#[cfg(not(feature = "managed-environment"))]
+use core::{
+	ffi::{c_char, c_void},
+	ptr::NonNull,
 };
 use std::sync::Mutex;
 
+#[cfg(not(feature = "managed-environment"))]
 use smallvec::SmallVec;
 
 use crate::{
 	error::Result,
-	session::{run_options::UntypedRunOptions, SessionOutputs, SharedSessionInner},
+	session::{run_options::UntypedRunOptions, SessionOutputs},
+};
+#[cfg(not(feature = "managed-environment"))]
+use crate::{
+	session::SharedSessionInner,
 	util::{STACK_SESSION_INPUTS, STACK_SESSION_OUTPUTS},
 	value::{Value, ValueInner},
 };
@@ -26,6 +36,7 @@ pub(crate) struct InferenceFutInner<'r> {
 }
 
 impl<'r> InferenceFutInner<'r> {
+	#[cfg(not(feature = "managed-environment"))]
 	pub(crate) fn new() -> Self {
 		InferenceFutInner {
 			waker: Mutex::new(None),
@@ -37,6 +48,7 @@ impl<'r> InferenceFutInner<'r> {
 		unsafe { &mut *self.value.get() }.take()
 	}
 
+	#[cfg(not(feature = "managed-environment"))]
 	pub(crate) fn emplace_value(&self, value: Result<SessionOutputs<'r>>) {
 		unsafe { &mut *self.value.get() }.replace(value);
 	}
@@ -45,6 +57,7 @@ impl<'r> InferenceFutInner<'r> {
 		*self.waker.lock().expect("Poisoned waker mutex") = waker.map(|c| c.to_owned());
 	}
 
+	#[cfg(not(feature = "managed-environment"))]
 	pub(crate) fn wake(&self) {
 		if let Some(waker) = self.waker.lock().expect("Poisoned waker mutex").take() {
 			waker.wake();
@@ -64,6 +77,7 @@ pub struct InferenceFut<'r, 'v> {
 
 unsafe impl Send for InferenceFut<'_, '_> {}
 
+#[cfg(not(feature = "managed-environment"))]
 impl<'r> InferenceFut<'r, '_> {
 	pub(crate) fn new(inner: Arc<InferenceFutInner<'r>>, run_options: &'r UntypedRunOptions) -> Self {
 		Self {
@@ -100,6 +114,7 @@ impl Drop for InferenceFut<'_, '_> {
 	}
 }
 
+#[cfg(not(feature = "managed-environment"))]
 pub(crate) struct AsyncInferenceContext<'r> {
 	pub(crate) inner: Arc<InferenceFutInner<'r>>,
 	pub(crate) input_ort_values: SmallVec<*const ort_sys::OrtValue, { STACK_SESSION_INPUTS }>,
@@ -111,6 +126,7 @@ pub(crate) struct AsyncInferenceContext<'r> {
 	pub(crate) output_value_ptrs: SmallVec<*mut ort_sys::OrtValue, { STACK_SESSION_OUTPUTS }>,
 }
 
+#[cfg(not(feature = "managed-environment"))]
 pub(crate) extern "system" fn async_callback(user_data: *mut c_void, _: *mut *mut ort_sys::OrtValue, _: usize, status: ort_sys::OrtStatusPtr) {
 	let ctx = unsafe { Box::from_raw(user_data.cast::<AsyncInferenceContext<'_>>()) };
 
