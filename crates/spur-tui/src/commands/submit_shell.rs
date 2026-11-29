@@ -783,7 +783,7 @@ mod sessions_slash_tests {
                 "availableModels": [{
                     "modelId": "grok-4.6",
                     "name": "Grok 4.6",
-                    "_meta": {
+                    "_meta": { // allow-vendor-read: raw Grok test fixture
                         "reasoningEffort": "high",
                         "reasoningEfforts": [{
                             "id": "xhigh",

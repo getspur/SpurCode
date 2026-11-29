@@ -425,92 +425,48 @@ mod tests {
     #[test]
     fn compact_prefixes_match_trace_kind() {
         let entries = [
+            (TraceKind::Think, "  · "),
             (
-                TraceEntry {
-                    kind: TraceKind::Think,
-                    text: String::new(),
-                    timestamp: "00:00".into(),
-                    markdown: None,
-                },
-                "  · ",
-            ),
-            (
-                TraceEntry {
-                    kind: TraceKind::AgentMessage {
-                        agent: "agent".into(),
-                    },
-                    text: String::new(),
-                    timestamp: "00:00".into(),
-                    markdown: None,
+                TraceKind::AgentMessage {
+                    agent: "agent".into(),
                 },
                 "  ▸ ",
             ),
             (
-                TraceEntry {
-                    kind: TraceKind::Act {
-                        tool: "read".into(),
-                        family: spur_acp::adapter::ToolFamily::Read,
-                        input: spur_acp::adapter::ToolInputDisplay::Empty,
-                        tool_call_id: None,
-                        status: ActStatus::Completed(None),
-                    },
-                    text: String::new(),
-                    timestamp: "00:00".into(),
-                    markdown: None,
+                TraceKind::Act {
+                    tool: "read".into(),
+                    family: spur_acp::adapter::ToolFamily::Read,
+                    input: spur_acp::adapter::ToolInputDisplay::Empty,
+                    tool_call_id: None,
+                    status: ActStatus::Completed(None),
                 },
                 "  ▶ ",
             ),
+            (TraceKind::Observe { payload: None }, "  ◂ "),
             (
-                TraceEntry {
-                    kind: TraceKind::Observe { payload: None },
-                    text: String::new(),
-                    timestamp: "00:00".into(),
-                    markdown: None,
-                },
-                "  ◂ ",
-            ),
-            (
-                TraceEntry {
-                    kind: TraceKind::Delegate {
-                        agent: "worker".into(),
-                        task: String::new(),
-                        status: String::new(),
-                        request_id: None,
-                        executor_id: None,
-                    },
-                    text: String::new(),
-                    timestamp: "00:00".into(),
-                    markdown: None,
+                TraceKind::Delegate {
+                    agent: "worker".into(),
+                    task: String::new(),
+                    status: String::new(),
+                    request_id: None,
+                    executor_id: None,
                 },
                 "  ⇲ ",
             ),
+            (TraceKind::UserMessage, "  ▎ "),
             (
-                TraceEntry {
-                    kind: TraceKind::UserMessage,
-                    text: String::new(),
-                    timestamp: "00:00".into(),
-                    markdown: None,
-                },
-                "  ▎ ",
-            ),
-            (
-                TraceEntry {
-                    kind: TraceKind::Permission {
-                        description: "approve".into(),
-                        pending: true,
-                        countdown: 0,
-                    },
-                    text: String::new(),
-                    timestamp: "00:00".into(),
-                    markdown: None,
+                TraceKind::Permission {
+                    description: "approve".into(),
+                    pending: true,
+                    countdown: 0,
                 },
                 "  ? ",
             ),
         ];
 
         let theme = crate::theme::fallback_theme();
-        for (entry, expected) in entries {
-            assert_eq!(compact_prefix_style(theme, &entry.kind).0, expected);
+        for (kind, expected) in entries {
+            assert_eq!(compact_prefix_style(theme, &kind).0, expected);
         }
     }
 }

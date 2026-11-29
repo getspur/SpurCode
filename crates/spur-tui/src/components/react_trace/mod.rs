@@ -785,9 +785,6 @@ impl ReactTrace {
     /// Layout selection for scroll math. Returns `(entry_row_starts, total_rows)`
     /// for whichever cache was last painted. Cloning `entry_row_starts` keeps
     /// the subsequent `&mut self` mutation of the anchor borrow-safe.
-    ///
-    /// Non-markdown full-render path returns `None` because `LineCacheEntry`
-    /// does not yet track per-entry row boundaries — tracked as a follow-up.
     fn layout_for_scroll(&self) -> Option<(Vec<usize>, usize)> {
         match self.last_surface {
             Surface::None => None,
@@ -804,7 +801,9 @@ impl ReactTrace {
                 }
                 #[cfg(not(feature = "markdown"))]
                 {
-                    None
+                    self.line_cache
+                        .as_ref()
+                        .map(|c| (c.entry_row_starts.clone(), c.lines.len()))
                 }
             }
             _ => None,
@@ -1020,7 +1019,7 @@ impl ReactTrace {
                 self.tick_counter as u32,
             );
             let lines =
-                self.build_display_lines(spinner_frame, None, Some(width.saturating_sub(3)));
+                self.build_display_lines(spinner_frame, None, Some(width.saturating_sub(3)), None);
             let wrapped = lines
                 .into_iter()
                 .flat_map(|l| crate::components::line_wrap::wrap_line_to_width(&l, width))
@@ -1503,7 +1502,7 @@ impl ReactTrace {
         spinner_frame: &str,
         lineage: Option<&spur_core::lineage::projection::ExecutorLineage>,
     ) -> Vec<ratatui::text::Line<'static>> {
-        self.build_display_lines(spinner_frame, lineage, None)
+        self.build_display_lines(spinner_frame, lineage, None, None)
     }
 }
 

@@ -131,6 +131,7 @@ pub(in crate::components::react_trace) struct BodyCacheEntry {
 #[cfg(not(feature = "markdown"))]
 pub(in crate::components) struct LineCacheEntry {
     pub(super) lines: Vec<Line<'static>>,
+    pub(super) entry_row_starts: Vec<usize>,
     pub(super) width: u16,
     pub(super) generation: u64,
 }
@@ -855,20 +856,28 @@ impl ReactTrace {
                 .unwrap_or(false);
             if !hit {
                 let spinner_frame = spinner::frame(spinner::BRAILLE, self.tick_counter as u32);
+                let mut entry_row_starts = Vec::with_capacity(self.entries.len());
                 let lines = self.build_display_lines(
                     spinner_frame,
                     lineage,
                     Some(effective_width.saturating_sub(3)),
+                    Some(&mut entry_row_starts),
                 );
-                let built: Vec<Line<'static>> = lines
-                    .into_iter()
-                    .flat_map(|l| wrap_line_to_width(&l, effective_width))
-                    .map(|l| {
-                        crate::components::react_trace::builder::pad_bubble_line(l, effective_width)
-                    })
-                    .collect();
+                let mut starts = entry_row_starts.iter_mut().peekable();
+                let mut wrapped = Vec::new();
+                for (line_index, line) in lines.into_iter().enumerate() {
+                    if let Some(start) = starts.next_if(|start| **start == line_index) {
+                        *start = wrapped.len();
+                    }
+                    wrapped.extend(
+                        wrap_line_to_width(&line, effective_width)
+                            .into_iter()
+                            .map(|line| super::builder::pad_bubble_line(line, effective_width)),
+                    );
+                }
                 self.line_cache = Some(LineCacheEntry {
-                    lines: built,
+                    lines: wrapped,
+                    entry_row_starts,
                     width: effective_width,
                     generation: self.generation,
                 });
@@ -884,6 +893,7 @@ impl ReactTrace {
                 spinner_frame,
                 lineage,
                 Some(effective_width.saturating_sub(3)),
+                None,
             );
             lines
                 .into_iter()
@@ -895,30 +905,26 @@ impl ReactTrace {
         };
 
         #[cfg(not(feature = "markdown"))]
-        let wrapped: &[Line<'static>] = {
-            &self
-                .line_cache
-                .as_ref()
-                .expect("cache just populated")
-                .lines
+        let (wrapped, offset) = {
+            let cache = self.line_cache.as_ref().expect("cache just populated");
+            let offset = resolve_anchor(
+                &self.anchor,
+                &cache.entry_row_starts,
+                cache.lines.len(),
+                visible_height,
+            );
+            (cache.lines.as_slice(), offset)
         };
         #[cfg(feature = "markdown")]
-        let wrapped: &[Line<'static>] = &wrapped_owned;
+        let (wrapped, offset) = (
+            wrapped_owned.as_slice(),
+            wrapped_owned.len().saturating_sub(visible_height),
+        );
 
         let total_lines = wrapped.len();
         self.last_total_lines = total_lines;
         self.last_visible_height = visible_height;
         self.last_render_width = Some(effective_width);
-
-        // Resolve anchor to a row offset.
-        let max_offset = total_lines.saturating_sub(visible_height);
-        let offset = if self.is_following() {
-            max_offset
-        } else {
-            // Non-markdown path: only Following is meaningful here (Row anchors
-            // are markdown-only). Resolve to viewport bottom unconditionally.
-            max_offset
-        };
 
         // Viewport slice: only clone the visible lines instead of all lines.
         let visible_end = (offset + visible_height).min(total_lines);

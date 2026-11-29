@@ -37,8 +37,8 @@ pub(super) fn pad_bubble_line(line: Line<'static>, width: u16) -> Line<'static> 
 }
 
 impl ReactTrace {
-    /// Build the flat sequence of display lines produced by the trace,
-    /// before wrapping. Shared between `render` and `build_virtual_rows`.
+    /// Build the flat sequence of display lines produced by the trace before
+    /// wrapping. When requested, record the first line of each entry.
     ///
     /// `body_width` is the available body width (terminal columns) used to
     /// size markdown tables so they pick the narrow-terminal records fallback
@@ -53,6 +53,7 @@ impl ReactTrace {
         spinner_frame: &str,
         lineage: Option<&spur_core::lineage::projection::ExecutorLineage>,
         body_width: Option<u16>,
+        mut entry_line_starts: Option<&mut Vec<usize>>,
     ) -> Vec<Line<'static>> {
         let theme = &self.theme;
         let tok = |name: &str| resolve_token(theme, name, ColorDepth::Truecolor);
@@ -72,9 +73,10 @@ impl ReactTrace {
         let collapsed = self.observe_collapsed;
         let mut lines: Vec<Line<'static>> = Vec::new();
 
-        let mut i = 0;
-        while i < self.entries.len() {
-            let entry = &self.entries[i];
+        for entry in &self.entries {
+            if let Some(starts) = entry_line_starts.as_deref_mut() {
+                starts.push(lines.len());
+            }
             let ts_span = Span::styled(
                 format!("{} ", entry.timestamp),
                 Style::default().fg(timestamp_color),
@@ -140,7 +142,6 @@ impl ReactTrace {
                     }
                     lines.push(Line::from(spans));
                     lines.push(Line::from(""));
-                    i += 1;
                     continue;
                 }
             }
@@ -491,7 +492,6 @@ impl ReactTrace {
             // Blank separator between entries. No adjacency skip needed: Act outcome
             // is now rendered from `status` inline, not from a neighbouring Observe.
             lines.push(Line::from(""));
-            i += 1;
         }
 
         lines

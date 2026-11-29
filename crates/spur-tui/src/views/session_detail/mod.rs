@@ -2239,7 +2239,10 @@ mod tests {
     #[test]
     fn plain_text_paging_moves_the_rendered_viewport() {
         let mut view = make_view();
-        view.push_user_message(&format!("first row\n{}last row", "history line\n".repeat(100)));
+        view.push_user_message(&format!(
+            "first row\n{}last row",
+            "history line\n".repeat(100)
+        ));
         assert!(render_view_text(&mut view, 80, 24).contains("last row"));
 
         view.react_trace.page_up();
@@ -2354,7 +2357,7 @@ mod tests {
                         {
                             "modelId": "grok-4.5",
                             "name": "Grok 4.5",
-                            "_meta": {
+                            "_meta": { // allow-vendor-read: raw Grok test fixture
                                 "reasoningEffort": "high",
                                 "reasoningEfforts": [{"id": "high", "label": "High Effort"}]
                             }
@@ -2362,7 +2365,7 @@ mod tests {
                         {
                             "modelId": "grok-composer-2.5-fast",
                             "name": "Grok Composer 2.5 Fast",
-                            "_meta": {"reasoningEfforts": []}
+                            "_meta": {"reasoningEfforts": []} // allow-vendor-read: raw Grok test fixture
                         }
                     ]
                 }
