@@ -106,19 +106,18 @@ impl LocalHelper {
                 )
             }
             Err(std::env::VarError::NotPresent) => {
-                let path = match std::env::var_os("SPUR_EMBEDDING_HELPER") {
-                    Some(value) => PathBuf::from(value),
-                    None => {
-                        let host = std::env::current_exe().map_err(|e| DiscoveryError::Path {
-                            path: PathBuf::new(),
-                            reason: e.to_string(),
-                        })?;
-                        host.with_file_name(if cfg!(windows) {
-                            "spur-embedding-worker.exe"
-                        } else {
-                            "spur-embedding-worker"
-                        })
-                    }
+                let path = if let Some(value) = std::env::var_os("SPUR_EMBEDDING_HELPER") {
+                    PathBuf::from(value)
+                } else {
+                    let host = std::env::current_exe().map_err(|e| DiscoveryError::Path {
+                        path: PathBuf::new(),
+                        reason: e.to_string(),
+                    })?;
+                    host.with_file_name(if cfg!(windows) {
+                        "spur-embedding-worker.exe"
+                    } else {
+                        "spur-embedding-worker"
+                    })
                 };
                 if !path.is_absolute() || path.as_os_str().is_empty() {
                     return Err(DiscoveryError::Path {
@@ -228,7 +227,7 @@ fn cache_from_env() -> Result<PathBuf, DiscoveryError> {
         } else {
             std::env::current_dir()
                 .map(|base| base.join(path))
-                .map_err(|_| DiscoveryError::Cache("cannot resolve relative SPUR_ORT_CACHE"))
+                .map_err(|_error| DiscoveryError::Cache("cannot resolve relative SPUR_ORT_CACHE"))
         };
     }
     let (base, suffix) = if let Some(home) = std::env::var_os("HOME") {

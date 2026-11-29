@@ -270,6 +270,7 @@ impl Trace {
 #[cfg(not(feature = "test-support"))]
 struct Trace;
 #[cfg(not(feature = "test-support"))]
+#[expect(clippy::unused_self, reason = "Match the test tracing interface")]
 impl Trace {
     fn new() -> Self {
         Self

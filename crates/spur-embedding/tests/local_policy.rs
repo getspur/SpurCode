@@ -170,7 +170,7 @@ fn supplied_json_requires_every_field_and_rejects_unknown_and_duplicate_fields()
     }
     let duplicate = original
         .to_string()
-        .replacen("{", "{\"artifact_budget\":1,", 1);
+        .replacen('{', "{\"artifact_budget\":1,", 1);
     assert!(observed_config(&duplicate).is_err());
     let nested_duplicate = original
         .to_string()
@@ -296,7 +296,7 @@ fn environment_selection_is_child_scoped_and_never_resolves_a_helper() {
             "nonunicode" => {
                 #[cfg(unix)]
                 {
-                    use std::os::unix::ffi::OsStringExt;
+                    use std::os::unix::ffi::OsStringExt as _;
                     command.env(
                         "SPUR_EMBEDDING_HELPER_CONFIG",
                         std::ffi::OsString::from_vec(vec![0xff]),

@@ -31,7 +31,11 @@ fn main() {
     let mode = args.next().unwrap();
     if mode.starts_with("describe_") {
         use spur_embedding::{ModelId, ModelIdentity, PROTOCOL_VERSION};
-        assert_eq!(args.next().as_deref(), Some("--describe-model"));
+        assert_eq!(
+            args.next().as_deref(),
+            Some("--describe-model"),
+            "expected the descriptor flag before the model arguments"
+        );
         let _model = args.next().unwrap();
         let _budget = args.next().unwrap();
         let generation = args.next().unwrap().parse().unwrap();
@@ -82,9 +86,7 @@ fn main() {
         if mode == "describe_trailing" {
             io::stdout().write_all(b"extra").unwrap();
         }
-        if mode == "describe_failed_exit" {
-            panic!("injected failing exit");
-        }
+        assert_ne!(mode, "describe_failed_exit", "injected failing exit");
         return;
     }
     if let Some(path) = args.next() {

@@ -58,7 +58,7 @@ pub fn plan_batches(
         return Err(BatchError::InvalidBatchSize);
     }
     let max_rows = batch_size.unwrap_or(limits.max_texts).min(limits.max_texts);
-    let frame_limit = usize::try_from(limits.max_frame_bytes).map_err(|_| BatchError::Overflow)?;
+    let frame_limit = limits.max_frame_bytes as usize;
     let overhead = json_size(&RequestEnvelope {
         version: PROTOCOL_VERSION,
         generation: Uuid::from_u128(u128::MAX),
@@ -84,8 +84,8 @@ pub fn plan_batches(
             .checked_add(usize::from(index != start))
             .and_then(|n| n.checked_add(encoded));
         if index - start >= max_rows
-            || !next_raw.is_some_and(|n| n <= limits.max_total_text_bytes)
-            || !next_body.is_some_and(|n| n <= frame_limit)
+            || next_raw.is_none_or(|n| n > limits.max_total_text_bytes)
+            || next_body.is_none_or(|n| n > frame_limit)
         {
             ranges.push(start..index);
             start = index;
